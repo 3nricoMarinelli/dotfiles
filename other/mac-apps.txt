@@ -1,0 +1,35 @@
+AFFiNE.app
+AlDente.app
+Arduino IDE.app
+ArmGNUToolchain
+ArtCraft Launcher.app
+BetterDisplay.app
+boringNotch.app
+Craft Anything.app
+DeckCraft.app
+Developer.app
+Discord.app
+draw.io.app
+FilmCraft.app
+FreeCAD.app
+Ghostty.app
+Google Chrome.app
+Google Drive.app
+GridCraft.app
+KiCad
+Microsoft OneNote.app
+NordVPN.app
+Obsidian.app
+oMLX.app
+PhotoCraft.app
+safari
+Safari.app
+SoundCraft.app
+Spotify.app
+Tailscale.app
+Utilities
+UTM.app
+WhatsApp.localized
+WordCraft.app
+Xcode-beta.app
+Zed.app

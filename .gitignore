@@ -4,3 +4,4 @@ lazy-lock.json
 **/node_modules/*
 pi/.pi/package-lock.json
 **/.netrwhist
+zed/.config/zed/prompts/**/*.mdb

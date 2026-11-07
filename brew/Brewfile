@@ -97,10 +97,6 @@ brew "fswatch"
 brew "ftxui"
 # Command-line fuzzy finder written in Go
 brew "fzf"
-# Text-based UI library
-brew "ncurses"
-# Interpreted, interactive, object-oriented programming language
-brew "python@3.14"
 # GNU debugger
 brew "gdb", link: false
 # GitHub command-line tool
@@ -119,6 +115,8 @@ brew "go"
 brew "golangci-lint"
 # Graph visualization software from AT&T and Bell Labs
 brew "graphviz"
+# Interpreted, interactive, object-oriented programming language
+brew "python@3.14"
 # Development framework for multimedia applications
 brew "gstreamer"
 # Client library for huggingface.co hub
@@ -137,6 +135,8 @@ brew "llama.cpp"
 brew "llvm"
 # Library of C++ classes for flexible logging
 brew "log4cxx"
+# Text-based UI library
+brew "ncurses"
 # Man-page inspired Markdown viewer
 brew "mandown"
 # Menu-driven communications program
