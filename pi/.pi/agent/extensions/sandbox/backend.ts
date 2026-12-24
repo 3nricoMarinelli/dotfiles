@@ -91,12 +91,18 @@ function buildSeatbeltProfile(config: SandboxConfig, cwd: string, allowNetwork: 
 		"/dev/dtracehelper",
 		resolveCanonical(tmpdir(), cwd),
 	]);
-	for (const entry of config.filesystem.allowWrite) {
-		if (!/[*?]/.test(entry)) writeAllows.add(resolveCanonical(entry, cwd));
-	}
-	const allowExprs = Array.from(writeAllows).map((p) =>
+	const allowExprs: string[] = Array.from(writeAllows).map((p) =>
 		p.startsWith("/dev/") ? `(literal ${sbplString(p)})` : `(subpath ${sbplString(p)})`,
 	);
+	for (const rawEntry of config.filesystem.allowWrite) {
+		const entry = rawEntry.trim().replace(/\/+(?:\*\*|\*)?$/, "") || rawEntry.trim();
+		if (!/[*?]/.test(entry)) {
+			allowExprs.push(`(subpath ${sbplString(resolveCanonical(entry, cwd))})`);
+		} else {
+			const g = resolveGlobPatternRegex(entry, cwd);
+			allowExprs.push(`(regex ${sbplRegex(`^${g}$`)} ${sbplRegex(`^${g}/`)})`);
+		}
+	}
 	rules.push(`(allow file-write* ${allowExprs.join(" ")})`);
 
 	const denyWriteExprs = config.filesystem.denyWrite.flatMap((p) => pathFilterExpr(p, cwd));
@@ -202,7 +208,8 @@ function buildBwrapCommand(
 	if (!allowNetwork) args.push("--unshare-net");
 
 	const writableDirs = new Set<string>([resolveCanonical(tmpdir(), cwd)]);
-	for (const entry of config.filesystem.allowWrite) {
+	for (const rawEntry of config.filesystem.allowWrite) {
+		const entry = rawEntry.trim().replace(/\/+(?:\*\*|\*)?$/, "") || rawEntry.trim();
 		if (!/[*?]/.test(entry)) {
 			const resolved = resolveCanonical(entry, cwd);
 			if (existsSync(resolved)) writableDirs.add(resolved);

@@ -17,7 +17,7 @@ export type OsBackend =
 	| { kind: "bwrap"; bin: string }
 	| { kind: "none"; reason: string };
 
-export type ApprovalChoice = "once" | "network" | "session" | "directory" | "deny";
+export type ApprovalChoice = "once" | "session" | "directory" | "deny";
 
 export type ApprovalRequest =
 	| {
@@ -27,14 +27,13 @@ export type ApprovalRequest =
 			pendingCommands: string[];
 			dynamicSnippets: string[];
 			flaggedCommands: string[];
-			looksNetwork: boolean;
 			nested: boolean;
 	  }
 	| {
 			kind: "bash";
 			toolCallId: string;
 			command: string;
-			looksNetwork: boolean;
+			flagged: boolean;
 			nested: boolean;
 	  }
 	| {
@@ -61,6 +60,7 @@ export type ConfigScope = "global" | "directory";
 
 export interface SandboxStatus {
 	networkAllowed: boolean;
+	networkSummary: string;
 	backend: OsBackend;
 	userShellSandboxed: boolean;
 	sources: string[];

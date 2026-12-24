@@ -1,8 +1,8 @@
 {
-  "sandboxUserShell": false,
+  "sandboxUserShell": true,
   "promptTimeoutSeconds": 30,
   "network": {
-    "allow": false
+    "allow": true
   },
   "filesystem": {
     "denyRead": [

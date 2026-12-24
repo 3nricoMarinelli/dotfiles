@@ -10,7 +10,7 @@ import { basename, dirname, isAbsolute, join, resolve } from "node:path";
 import type { ConfigScope, SandboxConfig } from "./types.ts";
 
 export const DEFAULT_CONFIG: SandboxConfig = {
-	sandboxUserShell: false,
+	sandboxUserShell: true,
 	promptTimeoutSeconds: 30,
 	network: { allow: false },
 	filesystem: {
@@ -142,6 +142,10 @@ export function resolveGlobPatternRegex(pattern: string, cwd: string): string {
 }
 
 export function matchesPattern(targetCanonical: string, pattern: string, cwd: string): boolean {
+	if (pattern === "." || pattern === "./") {
+		const resolved = resolveCanonical(".", cwd);
+		return resolved === "/" || targetCanonical === resolved || targetCanonical.startsWith(`${resolved}/`);
+	}
 	if (isGlobPattern(pattern)) {
 		const src = isRelativeNamePattern(pattern)
 			? `(^|/)${globToRegexSource(pattern)}(/|$)`
@@ -153,7 +157,17 @@ export function matchesPattern(targetCanonical: string, pattern: string, cwd: st
 		return new RegExp(`(^|/)${name}(/|$)`).test(targetCanonical);
 	}
 	const resolved = resolveCanonical(pattern, cwd);
-	return targetCanonical === resolved || targetCanonical.startsWith(`${resolved}/`);
+	return resolved === "/" || targetCanonical === resolved || targetCanonical.startsWith(`${resolved}/`);
+}
+
+export function matchesSubpath(targetCanonical: string, allowEntry: string, cwd: string): boolean {
+	const trimmed = allowEntry.trim().replace(/\/+(?:\*\*|\*)?$/, "") || allowEntry.trim();
+	if (isGlobPattern(trimmed)) {
+		const src = `^${resolveGlobPatternRegex(trimmed, cwd)}(/|$)`;
+		return new RegExp(src).test(targetCanonical);
+	}
+	const resolved = resolveCanonical(trimmed, cwd);
+	return resolved === "/" || targetCanonical === resolved || targetCanonical.startsWith(`${resolved}/`);
 }
 
 function looksLikeLegacyRegex(pattern: string): boolean {

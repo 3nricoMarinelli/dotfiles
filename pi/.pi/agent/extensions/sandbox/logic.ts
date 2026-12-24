@@ -1,6 +1,6 @@
 import { existsSync, lstatSync } from "node:fs";
-import { dirname, resolve } from "node:path";
-import { createLocalBashOperations } from "@earendil-works/pi-coding-agent";
+import { dirname } from "node:path";
+import { createLocalBashOperations, type ExtensionContext } from "@earendil-works/pi-coding-agent";
 import { detectOsBackend, wrapCommandWithSandbox } from "./backend.ts";
 import { extractCodemodeBashCalls } from "./codemode.ts";
 import {
@@ -10,11 +10,13 @@ import {
 	loadConfig,
 	loadScopeConfig,
 	matchesPattern,
+	matchesSubpath,
 	readJsonObject,
 	resolveCanonical,
 	saveConfigPatch,
 	saveDirectoryPatch,
 } from "./config.ts";
+import { ActiveModelFirewall } from "./network.ts";
 import type {
 	ApprovalChoice,
 	ApprovalRequest,
@@ -25,9 +27,6 @@ import type {
 	SandboxStatus,
 	ToolCallLike,
 } from "./types.ts";
-
-const NETWORK_CMD_RE =
-	/\b(curl|wget|nc|ncat|ssh|scp|rsync|ftp|sftp|git\s+(clone|fetch|pull|push)|npm\s+install|pip\s+install|brew\s+install)\b/i;
 
 interface BashExecOptions {
 	onData: (data: Buffer) => void;
@@ -41,6 +40,7 @@ const block = (reason: string, notice?: string): PolicyDecision => ({ type: "blo
 
 export class SandboxEngine {
 	readonly backend: OsBackend = detectOsBackend();
+	readonly firewall = new ActiveModelFirewall();
 	private activeCwd: string;
 	private config: SandboxConfig;
 	private configSources: string[];
@@ -48,8 +48,7 @@ export class SandboxEngine {
 	private denyRes: RegExp[];
 	private askRes: RegExp[];
 	private readonly allowedSessionCommands: Set<string>;
-	private readonly allowNetworkOnce = new Set<string>();
-	private readonly preapprovedCodemodeBash = new Map<string, Map<string, boolean>>();
+	private readonly preapprovedCodemodeBash = new Map<string, Set<string>>();
 	private readonly localBashOps = createLocalBashOperations();
 
 	constructor(cwd: string) {
@@ -61,6 +60,8 @@ export class SandboxEngine {
 		this.denyRes = compileRegexes(this.config.denyCommands);
 		this.askRes = compileRegexes(this.config.askCommands);
 		this.allowedSessionCommands = new Set(this.config.allowCommands ?? []);
+		this.firewall.setNetworkAllowed(this.config.network.allow);
+		this.firewall.install();
 	}
 
 	get cwd(): string {
@@ -82,10 +83,15 @@ export class SandboxEngine {
 	get status(): SandboxStatus {
 		return {
 			networkAllowed: this.config.network.allow,
+			networkSummary: this.firewall.summary,
 			backend: this.backend,
 			userShellSandboxed: this.canSandboxUserShell,
 			sources: [...this.configSources],
 		};
+	}
+
+	async syncModelEndpoint(ctx: Pick<ExtensionContext, "model" | "modelRegistry">): Promise<void> {
+		await this.firewall.syncFromContext(ctx);
 	}
 
 	sessionStart(cwd?: string): string | undefined {
@@ -106,6 +112,7 @@ export class SandboxEngine {
 		this.config = next;
 		this.denyRes = compileRegexes(next.denyCommands);
 		this.askRes = compileRegexes(next.askCommands);
+		this.firewall.setNetworkAllowed(next.network.allow);
 		for (const command of next.allowCommands ?? []) this.allowedSessionCommands.add(command);
 	}
 
@@ -145,11 +152,9 @@ export class SandboxEngine {
 		this.recordSource(saveDirectoryPatch(cwd, { allowCommands: this.config.allowCommands }));
 	}
 
-	createBashOperations(getToolCallId: () => string | undefined = () => undefined) {
+	createBashOperations() {
 		return {
 			exec: (command: string, cwd: string, options: BashExecOptions) => {
-				const toolCallId = getToolCallId();
-				const netOnce = toolCallId !== undefined && this.allowNetworkOnce.has(toolCallId);
 				if (!this.hasOsSandbox) {
 					return this.localBashOps.exec(command, cwd, options);
 				}
@@ -158,7 +163,7 @@ export class SandboxEngine {
 					command,
 					cwd,
 					this.config,
-					this.config.network.allow || netOnce,
+					this.config.network.allow,
 				);
 				return this.localBashOps.exec(wrapped, cwd, options);
 			},
@@ -186,17 +191,10 @@ export class SandboxEngine {
 
 			const pendingCommands = literalCommands.filter((command) => !this.allowedSessionCommands.has(command));
 			if (pendingCommands.length === 0 && dynamicSnippets.length === 0) {
-				this.preapprovedCodemodeBash.set(
-					event.toolCallId,
-					new Map(literalCommands.map((command) => [command, false])),
-				);
+				this.preapprovedCodemodeBash.set(event.toolCallId, new Set(literalCommands));
 				return allow;
 			}
 
-			const looksNetwork =
-				!this.config.network.allow &&
-				(pendingCommands.some((command) => NETWORK_CMD_RE.test(command)) ||
-					dynamicSnippets.some((snippet) => NETWORK_CMD_RE.test(snippet)));
 			return {
 				type: "ask",
 				noUiReason: "Blocked codemode script containing bash commands (no UI for pre-execution approval)",
@@ -207,7 +205,6 @@ export class SandboxEngine {
 					pendingCommands,
 					dynamicSnippets,
 					flaggedCommands: pendingCommands.filter((command) => this.askRes.some((re) => re.test(command))),
-					looksNetwork,
 					nested,
 				},
 			};
@@ -224,12 +221,11 @@ export class SandboxEngine {
 			if (event.parentToolCallId) {
 				const preapproved = this.preapprovedCodemodeBash.get(event.parentToolCallId);
 				if (preapproved?.has(command)) {
-					if (preapproved.get(command)) this.allowNetworkOnce.add(event.toolCallId);
 					return allow;
 				}
 			}
-			const needsAsk = nested || this.askRes.some((re) => re.test(command));
-			if (!needsAsk || this.allowedSessionCommands.has(command)) return allow;
+			// Always prompt/ask for bash commands while sandboxing is active (unless already approved for session/directory).
+			if (this.allowedSessionCommands.has(command)) return allow;
 			return {
 				type: "ask",
 				noUiReason: "Blocked by sandbox (command requires approval, no UI)",
@@ -237,7 +233,7 @@ export class SandboxEngine {
 					kind: "bash",
 					toolCallId: event.toolCallId,
 					command,
-					looksNetwork: !this.config.network.allow && NETWORK_CMD_RE.test(command),
+					flagged: this.askRes.some((re) => re.test(command)),
 					nested,
 				},
 			};
@@ -266,7 +262,7 @@ export class SandboxEngine {
 				);
 			}
 			const inAllowedWrite = this.config.filesystem.allowWrite.some((pattern) =>
-				matchesPattern(canonical, pattern, cwd),
+				matchesSubpath(canonical, pattern, cwd),
 			);
 			if (inAllowedWrite) return allow;
 			return {
@@ -285,12 +281,7 @@ export class SandboxEngine {
 	}
 
 	finishTool(toolCallId: string) {
-		this.allowNetworkOnce.delete(toolCallId);
 		this.preapprovedCodemodeBash.delete(toolCallId);
-	}
-
-	finishBash(toolCallId: string) {
-		this.allowNetworkOnce.delete(toolCallId);
 	}
 
 	resolveApproval(request: ApprovalRequest, choice: ApprovalChoice, cwd: string): PolicyDecision {
@@ -305,20 +296,18 @@ export class SandboxEngine {
 		}
 
 		if (request.kind === "codemode") {
-			const grantNetwork = choice === "network";
-			const approved = new Map<string, boolean>();
-			for (const command of request.commands) {
-				approved.set(command, grantNetwork && NETWORK_CMD_RE.test(command));
-				if (choice === "session") this.allowedSessionCommands.add(command);
+			const approved = new Set<string>(request.commands);
+			if (choice === "session") {
+				for (const command of request.commands) this.allowedSessionCommands.add(command);
+			} else if (choice === "directory") {
+				this.persistAllowedCommands(cwd, request.commands);
 			}
-			if (choice === "directory") this.persistAllowedCommands(cwd, request.commands);
 			this.preapprovedCodemodeBash.set(request.toolCallId, approved);
 			return allow;
 		}
 
 		if (request.kind === "bash") {
-			if (choice === "network") this.allowNetworkOnce.add(request.toolCallId);
-			else if (choice === "session") this.allowedSessionCommands.add(request.command);
+			if (choice === "session") this.allowedSessionCommands.add(request.command);
 			else if (choice === "directory") this.persistAllowedCommands(cwd, [request.command]);
 			return allow;
 		}

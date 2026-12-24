@@ -215,9 +215,9 @@ export class SandboxUI {
 
 	updateStatus(ctx: ExtensionContext, engine: SandboxEngine) {
 		if (!ctx.hasUI) return;
-		const tag = engine.backend.kind === "none" ? "policy" : engine.backend.kind;
-		const network = engine.status.networkAllowed ? "+net" : "";
-		ctx.ui.setStatus("sandbox", `sandbox:${tag}${network}`);
+		const lockIcon = engine.hasOsSandbox ? "🔒" : "🔓";
+		const netIcon = engine.status.networkAllowed ? " 🛜" : "";
+		ctx.ui.setStatus("sandbox", `${lockIcon}${netIcon}`);
 	}
 
 	async approve(
@@ -248,40 +248,26 @@ export class SandboxUI {
 				(command) => `  $ ${command}${flagged.has(command) ? " [unsafe/ask]" : ""}`,
 			);
 			for (const snippet of request.dynamicSnippets) lines.push(`  $ <dynamic>: ${snippet}`);
-			title = `Codemode script intends to run bash:\n\n${lines.join("\n")}\n\nExecute codemode?`;
+			title = `🔒 Codemode script intends to run bash:\n\n${lines.join("\n")}\n\nExecute codemode?`;
 			const persistent: Option[] =
 				request.dynamicSnippets.length === 0
 					? [
-							["Allow for session (sandboxed)", "session"],
-							["Allow for directory (save)", "directory"],
+							["🔒 Allow for session (sandboxed)", "session"],
+							["🔒 Allow for directory (save)", "directory"],
 						]
 					: [];
-			options = request.looksNetwork
-				? [
-						["Allow once (sandboxed, offline)", "once"],
-						["Allow once (with network)", "network"],
-						...persistent,
-						["Deny", "deny"],
-					]
-				: [["Allow once (sandboxed)", "once"], ...persistent, ["Deny", "deny"]];
+			options = [["🔒 Allow once (sandboxed)", "once"], ...persistent, ["Deny", "deny"]];
 		} else if (request.kind === "bash") {
-			title = `Sandbox permission${source}:\n\n  ${request.command}\n\nAllow?`;
-			options = request.looksNetwork
-				? [
-						["Allow once (sandboxed, offline)", "once"],
-						["Allow once (with network)", "network"],
-						["Allow for session (sandboxed)", "session"],
-						["Allow for directory (save)", "directory"],
-						["Deny", "deny"],
-					]
-				: [
-						["Allow once (sandboxed)", "once"],
-						["Allow for session (sandboxed)", "session"],
-						["Allow for directory (save)", "directory"],
-						["Deny", "deny"],
-					];
+			const tag = request.flagged ? " [unsafe/ask]" : "";
+			title = `🔒 Sandbox command${source}${tag}:\n\n  $ ${request.command}\n\nAllow?`;
+			options = [
+				["🔒 Allow once (sandboxed)", "once"],
+				["🔒 Allow for session (sandboxed)", "session"],
+				["🔒 Allow for directory (save)", "directory"],
+				["Deny", "deny"],
+			];
 		} else {
-			title = `Sandbox write outside workspace${source}:\n\n  ${request.path}\n\nAllow?`;
+			title = `🔒 Sandbox write outside workspace${source}:\n\n  ${request.path}\n\nAllow?`;
 			options = [
 				["Allow once", "once"],
 				["Allow for directory (save)", "directory"],
@@ -324,8 +310,8 @@ export class SandboxUI {
 
 			const syncValues = () => {
 				scopeCfg = engine.getScopeConfig(scope, cwd);
-				settingsList.updateValue("network", scopeCfg.network.allow ? "allowed" : "blocked");
-				settingsList.updateValue("userShell", scopeCfg.sandboxUserShell ? "sandboxed" : "unsandboxed");
+				settingsList.updateValue("network", scopeCfg.network.allow ? "🛜 allowed" : "blocked");
+				settingsList.updateValue("userShell", scopeCfg.sandboxUserShell ? "🔒 sandboxed" : "🔓 unsandboxed");
 				settingsList.updateValue("timeout", formatTimeout(scopeCfg.promptTimeoutSeconds));
 				settingsList.updateValue("denyRead", summarizeList(scopeCfg.filesystem.denyRead));
 				settingsList.updateValue("allowWrite", summarizeList(scopeCfg.filesystem.allowWrite));
@@ -377,16 +363,17 @@ export class SandboxUI {
 				{
 					id: "network",
 					label: "Network access",
-					description: "Default network policy for sandboxed bash commands",
-					currentValue: scopeCfg.network.allow ? "allowed" : "blocked",
-					values: ["blocked", "allowed"],
+					description:
+						"blocked = commands 100% offline & Pi isolated strictly to active model endpoint; allowed = outbound enabled",
+					currentValue: scopeCfg.network.allow ? "🛜 allowed" : "blocked",
+					values: ["blocked", "🛜 allowed"],
 				},
 				{
 					id: "userShell",
 					label: "User ! commands",
-					description: "Run interactive `!` shell commands unsandboxed (default) or inside OS sandbox",
-					currentValue: scopeCfg.sandboxUserShell ? "sandboxed" : "unsandboxed",
-					values: ["unsandboxed", "sandboxed"],
+					description: "Run interactive `!` shell commands inside OS sandbox (default) or unsandboxed",
+					currentValue: scopeCfg.sandboxUserShell ? "🔒 sandboxed" : "🔓 unsandboxed",
+					values: ["🔒 sandboxed", "🔓 unsandboxed"],
 				},
 				{
 					id: "timeout",
@@ -464,8 +451,8 @@ export class SandboxUI {
 						tui.requestRender();
 						return;
 					}
-					if (id === "network") savePatch({ network: { allow: newValue === "allowed" } });
-					else if (id === "userShell") savePatch({ sandboxUserShell: newValue === "sandboxed" });
+					if (id === "network") savePatch({ network: { allow: newValue.includes("allowed") } });
+					else if (id === "userShell") savePatch({ sandboxUserShell: !newValue.includes("unsandboxed") });
 					else if (id === "timeout") savePatch({ promptTimeoutSeconds: parseTimeout(newValue) });
 				},
 				() => done(undefined),
@@ -488,9 +475,18 @@ export class SandboxUI {
 							? `policy-only (${status.backend.reason})`
 							: `${status.backend.kind} (${status.backend.bin})`;
 					const targetPath = engine.getScopeTargetPath(scope, cwd);
+					const lockIcon = engine.hasOsSandbox ? "🔒" : "🔓";
+					const netBadge = status.networkAllowed ? " 🛜" : "";
 					const header = [
 						truncateToWidth(
-							`${theme.fg("accent", theme.bold("Sandbox Configuration"))} ${theme.fg("muted", `[${osInfo}]`)}`,
+							`${lockIcon}${netBadge} ${theme.fg("accent", theme.bold("Sandbox Configuration"))} ${theme.fg("muted", `[${osInfo}]`)}`,
+							width,
+						),
+						truncateToWidth(
+							theme.fg(
+								"dim",
+								`Network: ${status.networkSummary}`,
+							),
 							width,
 						),
 						truncateToWidth(
@@ -536,13 +532,14 @@ export class SandboxUI {
 				status.backend.kind === "none"
 					? `unavailable (${status.backend.reason})`
 					: `${status.backend.kind} (${status.backend.bin})`;
+			const lockIcon = engine.hasOsSandbox ? "🔒" : "🔓";
+			const netIcon = status.networkAllowed ? " 🛜" : "";
 			this.notify(
 				ctx,
 				[
-					`sandbox: always-on`,
-					`os (${process.platform}): ${backend}`,
-					`network: ${status.networkAllowed ? "allowed" : "blocked"}`,
-					`user ! shell: ${status.userShellSandboxed ? "sandboxed" : "unsandboxed"}`,
+					`${lockIcon}${netIcon} sandbox (${process.platform}): ${backend}`,
+					`network: ${status.networkAllowed ? "🛜 allowed" : "blocked"} (${status.networkSummary})`,
+					`user ! shell: ${status.userShellSandboxed ? "🔒 sandboxed" : "🔓 unsandboxed"}`,
 					`config: ${status.sources.join(" -> ")}`,
 				].join("\n"),
 			);
