@@ -1,10 +1,6 @@
-tap "anomalyco/tap"
-tap "areofyl/fetch"
+tap "can1357/tap"
+tap "docker/tap"
 tap "nikitabobko/tap", trusted: { casks: ["aerospace"] }
-tap "osx-cross/arm"
-tap "stripe/stripe-cli"
-tap "supabase/tap"
-tap "theboredteam/boring-notch", "https://github.com/TheBoredTeam/homebrew-boring-notch"
 # C++ Common Libraries
 brew "abseil"
 # Software library to render fonts
@@ -15,8 +11,6 @@ brew "libtiff"
 brew "ant"
 # Apple Intelligence from the command-line, with OpenAi-compatible API server
 brew "apfel"
-# Cryptography and SSL/TLS Toolkit
-brew "openssl@3"
 # Cross-platform C++ Library for asynchronous programming
 brew "asio"
 # Portable library for importing many well-known 3D model formats
@@ -115,8 +109,6 @@ brew "go"
 brew "golangci-lint"
 # Graph visualization software from AT&T and Bell Labs
 brew "graphviz"
-# Interpreted, interactive, object-oriented programming language
-brew "python@3.14"
 # Development framework for multimedia applications
 brew "gstreamer"
 # Client library for huggingface.co hub
@@ -165,10 +157,14 @@ brew "oh-my-posh"
 brew "opencv"
 # Development kit for the Java programming language
 brew "openjdk@17"
+# Cryptography and SSL/TLS Toolkit
+brew "openssl@3"
 # Orocos Kinematics and Dynamics C++ library
 brew "orocos-kdl"
 # Perl compatible regular expressions library
 brew "pcre"
+# AI agent toolkit
+brew "pi-coding-agent"
 # Execute binaries from Python packages in isolated environments
 brew "pipx"
 # C++ class libraries for building network and internet-based applications
@@ -181,6 +177,8 @@ brew "pygments", link: false
 brew "qt@5"
 # Python bindings for v5 of Qt
 brew "pyqt@5"
+# Interpreted, interactive, object-oriented programming language
+brew "python@3.14"
 # Python interface to Tcl/Tk
 brew "python-tk@3.14"
 # Generic machine emulator and virtualizer
@@ -235,9 +233,12 @@ brew "xauth"
 brew "yt-dlp"
 # Suite of barcodes-reading tools
 brew "zbar"
+# Coding agent with the IDE wired in
+brew "can1357/tap/omp", trusted: true
+# Menu bar tool to limit maximum charging percentage
+cask "aldente"
 # Command-line tools for building and debugging Android apps
 cask "android-commandlinetools"
-cask "boring-notch"
 # Brings the power of Copilot coding agent directly to your terminal
 cask "copilot-cli"
 # App to build and share containerised applications and microservices
@@ -246,21 +247,21 @@ cask "docker-desktop"
 cask "drawio"
 # UI toolkit for building applications for mobile, web and desktop
 cask "flutter"
+# Hack patched with Nerd Fonts developer icons
 cask "font-hack-nerd-font"
 # Pre-built GNU bare-metal toolchain for 64-bit Arm processors
 cask "gcc-aarch64-embedded"
 # Pre-built GNU bare-metal toolchain for 32-bit Arm processors
 cask "gcc-arm-embedded"
+# Open-source firewall to block unknown outgoing connections
+cask "lulu"
+# Build, run, and govern agents across the software development lifecycle
+cask "docker/tap/sbx", trusted: true
 # Virtual machines UI using QEMU
 cask "utm"
-# Open-source version of the X.Org X Window System
-cask "xquartz"
-uv "mlx-lm"
 npm "@anthropic-ai/claude-code"
-npm "@earendil-works/pi-coding-agent"
 npm "@embedder/embedder"
 npm "firebase-tools"
-npm "opencode-swarm-plugin"
 npm "pnpm"
 npm "ts-node"
 npm "typescript"

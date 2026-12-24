@@ -2,13 +2,10 @@
   "enableInstallTelemetry": false,
   "fullscreenExitOutput": "resume-hint",
   "hideThinkingBlock": true,
-  "lastChangelogVersion": "0.99.1",
+  "lastChangelogVersion": "1.11.0",
   "packages": [
-    "npm:@dietrichgebert/ponytail",
-    "npm:pi-sandbox"
   ],
   "quietStartup": false,
-  "showCacheMissNotices": true,
   "showHardwareCursor": false,
   "steeringMode": "all",
   "terminal": {

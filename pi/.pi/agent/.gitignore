@@ -1,4 +1,5 @@
+*.bak
 auth.json
-models*.json
+models*.json*
 npm/
 sessions/
