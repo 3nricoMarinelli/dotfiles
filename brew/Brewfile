@@ -255,6 +255,8 @@ cask "gcc-aarch64-embedded"
 cask "gcc-arm-embedded"
 # Open-source firewall to block unknown outgoing connections
 cask "lulu"
+# Local-first alternative to Logitech Options+ for HID++ devices
+cask "openlogi"
 # Build, run, and govern agents across the software development lifecycle
 cask "docker/tap/sbx", trusted: true
 # Virtual machines UI using QEMU

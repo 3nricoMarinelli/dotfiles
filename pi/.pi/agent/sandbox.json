@@ -1,0 +1,73 @@
+{
+  "sandboxUserShell": false,
+  "promptTimeoutSeconds": 30,
+  "network": {
+    "allow": false
+  },
+  "filesystem": {
+    "denyRead": [
+      "~/.ssh",
+      "~/.aws",
+      "~/.gnupg",
+      "~/.pi/agent/auth.json",
+      ".env",
+      ".env.*",
+      "*.pem",
+      "*.key"
+    ],
+    "allowWrite": [
+      ".",
+      "/tmp",
+      "/private/tmp"
+    ],
+    "denyWrite": [
+      ".env",
+      ".env.*",
+      "*.pem",
+      "*.key",
+      ".git/hooks",
+      ".pi/sandbox.json",
+      "~/.pi/agent/sandbox.json",
+      "~/.pi/agent/extensions"
+    ]
+  },
+  "denyCommands": [
+    ":(){ :|:& };:",
+    "rm -rf /",
+    "rm -rf ~",
+    "rm -rf /Users",
+    "rm -rf /Users/"
+  ],
+  "askCommands": [
+    "rm -rf *",
+    "rm -fr *",
+    "rm -r -f *",
+    "rm --recursive *",
+    "sudo *",
+    "doas *",
+    "su *",
+    "chmod * 777 *",
+    "chown * 777 *",
+    "chmod * a+rwx *",
+    "mkfs*",
+    "fdisk *",
+    "diskutil erase*",
+    "dd if=*",
+    "shutdown*",
+    "reboot*",
+    "halt*",
+    "git push * --force*",
+    "git push -f*",
+    "git reset --hard*",
+    "git clean -*f*",
+    "curl *",
+    "wget *",
+    "nc *",
+    "ncat *",
+    "ssh *",
+    "scp *",
+    "rsync *",
+    "ftp *",
+    "sftp *"
+  ]
+}

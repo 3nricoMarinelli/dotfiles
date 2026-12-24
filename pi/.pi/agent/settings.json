@@ -3,8 +3,7 @@
   "fullscreenExitOutput": "resume-hint",
   "hideThinkingBlock": true,
   "lastChangelogVersion": "1.11.0",
-  "packages": [
-  ],
+  "packages": [],
   "quietStartup": false,
   "showHardwareCursor": false,
   "steeringMode": "all",
@@ -12,5 +11,23 @@
     "showTerminalProgress": true
   },
   "theme": "dark",
-  "tuiMode": "fullscreen"
+  "tuiMode": "fullscreen",
+  "notices": {
+    "cacheMisses": true,
+    "cacheWarming": true,
+    "compactionCosts": true,
+    "reasoningDrops": true
+  },
+  "defaultTools": [
+    "+codemode"
+  ],
+  "codemode": {
+    "mode": "on",
+    "inlineBudget": 0
+  },
+  "extensions": [
+    "-builtin:mcp",
+    "-builtin:llama.cpp",
+    "-builtin:tool-search"
+  ]
 }
